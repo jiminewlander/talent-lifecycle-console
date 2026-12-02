@@ -2,6 +2,10 @@
 
 A clickable prototype of a workforce tool that follows a research organization's people from hiring through departure. It ties staffing plans to execution, keeps an applicant pool for future roles, matches people to roles, and tracks career development.
 
+**Live demo:** https://jiminewlander.github.io/talent-lifecycle-console/
+
+**Documents:** [MVP overview](docs/mvp-overview.md) · [DoD365 build plan](docs/dod365-build-plan.md)
+
 **All data is synthetic.** The organization, staff and applicants are fictional. Do not enter real applicant, employee or controlled information.
 
 ## What it shows
