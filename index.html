@@ -1,0 +1,797 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Talent Lifecycle Console</title>
+<meta name="description" content="Prototype workforce tool for a research lab: staffing plans, applicant pool, role matching and career tracks, with synthetic data.">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}[hidden]{display:none!important}</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: sticky tab bar over a single work area; list + detail split on wide screens, stacked on phones. */
+:root{
+  --bg:#F2F4F3; --surface:#FFFFFF; --sunk:#E7ECEA; --ink:#162024; --muted:#56646A; --line:#D3DBD8;
+  --accent:#2C6658; --accent-ink:#FFFFFF; --accent-soft:#D9EAE4; --proposed:#9CBDB2;
+  --good:#2B7A4B; --good-soft:#DCEFE2; --warn:#9C6412; --warn-soft:#F5E8CF; --crit:#AA3636; --crit-soft:#F4DDDA;
+  --display:"IBM Plex Sans Condensed","Arial Narrow",system-ui,sans-serif;
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0E1416; --surface:#162024; --sunk:#1D292D; --ink:#E3EBE8; --muted:#97A6A2; --line:#2A373B;
+  --accent:#72BBA6; --accent-ink:#0B1916; --accent-soft:#1C3832; --proposed:#3F6A5E;
+  --good:#6DC28E; --good-soft:#1B3325; --warn:#E2AA50; --warn-soft:#382C16; --crit:#E57B73; --crit-soft:#3B2220; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0E1416; --surface:#162024; --sunk:#1D292D; --ink:#E3EBE8; --muted:#97A6A2; --line:#2A373B;
+  --accent:#72BBA6; --accent-ink:#0B1916; --accent-soft:#1C3832; --proposed:#3F6A5E;
+  --good:#6DC28E; --good-soft:#1B3325; --warn:#E2AA50; --warn-soft:#382C16; --crit:#E57B73; --crit-soft:#3B2220; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:14px;line-height:1.5}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
+.wrap{max-width:1240px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border-bottom:1px solid var(--line)}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:12px 4px;flex-wrap:wrap}
+.brand{font-family:var(--display);font-weight:600;font-size:19px;letter-spacing:.01em}
+.brand small{font-family:var(--mono);font-weight:400;font-size:11px;color:var(--muted);margin-left:8px;letter-spacing:.04em}
+nav{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
+nav a{padding:10px 12px;color:var(--muted);text-decoration:none;font-weight:500;border-bottom:2px solid transparent;white-space:nowrap}
+nav a[aria-current="page"]{color:var(--ink);border-bottom-color:var(--accent)}
+nav a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.banner{background:var(--warn-soft);color:var(--ink);border:1px solid var(--line);border-left:4px solid var(--warn);padding:10px 14px;margin-block:16px 0;font-size:13px}
+.banner b{color:var(--warn)}
+main{padding-block:20px 48px}
+h1,h2,h3{font-family:var(--display);font-weight:600;text-wrap:balance;margin:0}
+h1{font-size:24px} h2{font-size:18px} h3{font-size:15px}
+.sub{color:var(--muted);margin:4px 0 0;max-width:70ch}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.spread{justify-content:space-between}
+.stack{display:flex;flex-direction:column;gap:16px}
+.section-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:16px;min-width:0}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:14px 16px}
+.kpi .label{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:600}
+.kpi .val{font-family:var(--display);font-size:28px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.2;margin-top:4px}
+.kpi .note{font-size:12px;color:var(--muted)}
+.val.crit{color:var(--crit)} .val.good{color:var(--good)} .val.warn{color:var(--warn)}
+.grid2{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;margin-top:16px}
+.split{display:grid;grid-template-columns:minmax(260px,340px) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:860px){.grid2,.split{grid-template-columns:minmax(0,1fr)}}
+.list{display:flex;flex-direction:column;gap:6px}
+.item{display:block;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:10px 12px;color:var(--ink);font:inherit;cursor:pointer}
+.item:hover{border-color:var(--accent)}
+.item[aria-selected="true"]{border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent)}
+.item .t{font-weight:600}
+.item .m{font-size:12px;color:var(--muted)}
+.pill{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.03em;padding:2px 8px;border-radius:999px;background:var(--sunk);color:var(--muted);white-space:nowrap}
+.pill.good{background:var(--good-soft);color:var(--good)} .pill.warn{background:var(--warn-soft);color:var(--warn)}
+.pill.crit{background:var(--crit-soft);color:var(--crit)} .pill.acc{background:var(--accent-soft);color:var(--accent)}
+.pill.ex{background:transparent;border:1px dashed var(--line);color:var(--muted);font-weight:500}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:12px;padding:3px 8px;border-radius:4px;background:var(--sunk);color:var(--ink);white-space:nowrap}
+.chip .lv{font-family:var(--mono);font-size:11px;color:var(--muted);margin-left:4px}
+.chip.gap{background:var(--crit-soft);color:var(--crit)} .chip.gap .lv{color:var(--crit)}
+.chip.met{background:var(--good-soft);color:var(--good)} .chip.met .lv{color:var(--good)}
+button,.btn{font:inherit;font-weight:500;font-size:13px;padding:7px 12px;border-radius:5px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;white-space:nowrap}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+button.ghost{border-color:transparent;background:transparent;color:var(--accent);padding-inline:6px}
+button.small{font-size:12px;padding:4px 9px}
+button:disabled{opacity:.5;cursor:default}
+body.readonly .w{display:none!important}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;font-family:var(--mono);font-size:12px}
+tr.click{cursor:pointer} tr.click:hover td{background:var(--sunk)}
+tr.sel td{background:var(--accent-soft)}
+.bars{display:flex;flex-direction:column;gap:10px}
+.barrow{display:grid;grid-template-columns:minmax(120px,190px) minmax(0,1fr) 92px;gap:10px;align-items:center}
+.barrow .name{font-size:13px;min-width:0;overflow-wrap:anywhere}
+.barrow .name.l1{font-weight:600}.barrow .name.l2{padding-left:10px}.barrow .name.l3{padding-left:22px;color:var(--muted)}
+.track{position:relative;height:22px}
+.bar{position:absolute;left:0;height:9px;border-radius:2px}
+.bar.cap{top:0;background:var(--ink);opacity:.8}
+.bar.fund{top:12px;background:var(--accent)}
+.bar.prop{top:12px;background:var(--proposed)}
+.barrow .fig{font-family:var(--mono);font-size:12px;text-align:right;font-variant-numeric:tabular-nums}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+.legend i{display:inline-block;width:12px;height:8px;border-radius:2px;margin-right:5px;vertical-align:middle}
+.score{display:flex;align-items:center;gap:8px;min-width:110px}
+.score .meter{flex:1;height:6px;background:var(--sunk);border-radius:3px;overflow:hidden;min-width:50px}
+.score .meter span{display:block;height:100%;background:var(--accent)}
+.score b{font-family:var(--mono);font-size:12px;font-weight:500;width:36px;text-align:right}
+.kv{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 14px;font-size:13px}
+.kv dt{color:var(--muted)} .kv dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.quote{font-size:13px;color:var(--muted);border-left:2px solid var(--line);padding-left:10px;white-space:pre-wrap;max-height:180px;overflow:auto}
+.empty{padding:28px 16px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:6px}
+.prog{height:6px;background:var(--sunk);border-radius:3px;overflow:hidden}
+.prog span{display:block;height:100%;background:var(--good)}
+.plan-item{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:start;padding:8px 0;border-bottom:1px solid var(--line)}
+.plan-item:last-child{border-bottom:0}
+.status-btn{font-size:11px;padding:3px 8px;min-width:88px}
+.ai-out{white-space:pre-wrap;font-size:13px;background:var(--sunk);border-radius:6px;padding:12px;margin-top:10px}
+.muted{color:var(--muted)} .mono{font-family:var(--mono);font-size:12px}
+.overlay{position:fixed;inset:0;background:rgba(10,16,18,.45);z-index:20;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:max(24px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 24px max(16px,env(safe-area-inset-left,0px))}
+.modal{background:var(--surface);border:1px solid var(--line);border-radius:8px;width:min(720px,100%);padding:20px;display:flex;flex-direction:column;gap:14px}
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.form .full{grid-column:1/-1}
+@media (max-width:560px){.form{grid-template-columns:minmax(0,1fr)}}
+label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:var(--muted)}
+label.inline{flex-direction:row;align-items:center;gap:8px;font-weight:500;color:var(--ink);font-size:13px}
+input,select,textarea{font:inherit;font-size:13px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:5px;padding:7px 9px;width:100%;min-width:0}
+input[type=checkbox]{width:auto}
+textarea{min-height:110px;resize:vertical}
+.skillrow{display:grid;grid-template-columns:minmax(0,1.4fr) 120px minmax(0,1.6fr) auto;gap:8px;align-items:center}
+@media (max-width:560px){.skillrow{grid-template-columns:minmax(0,1fr) 110px auto}.skillrow .ev{display:none}}
+.toast{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:9px 14px;border-radius:6px;font-size:13px;z-index:30;max-width:min(420px,calc(100vw - 32px))}
+.note{font-size:12px;color:var(--muted)}
+@media (prefers-reduced-motion:no-preference){.bar,.prog span,.score .meter span{transition:width .3s ease}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="top">
+      <div class="brand">Talent Lifecycle Console<small>APPLIED SCIENCES DIRECTORATE · PROTOTYPE</small></div>
+      <div class="row"><button id="reset-demo" class="small" data-act="reset-demo" hidden>Reset demo data</button><span id="conn" class="pill">Connecting…</span></div>
+    </div>
+    <nav id="nav" aria-label="Sections">
+      <a href="#overview">Overview</a>
+      <a href="#plan">Staffing plan</a>
+      <a href="#roles">Roles &amp; matching</a>
+      <a href="#pool">Talent pool</a>
+      <a href="#develop">Career tracks</a>
+    </nav>
+  </div>
+</header>
+<div class="wrap">
+  <div class="banner"><b>Public demo with synthetic data.</b> The organization, people and applicants are fictional. Changes are saved only in your browser. Do not enter real applicant, employee or CUI information. Skill profiles here are drafted from keywords; a supervisor makes every decision.</div>
+  <main id="view"></main>
+</div>
+<div id="modal-root"></div>
+
+<script src="seed.js"></script>
+<script>
+(function(){
+"use strict";
+/* ---------- Configuration (org structure and skills vocabulary) ---------- */
+const DIRECTORATE = "Applied Sciences Directorate";
+const BRANCHES = [
+  {id:"rf",   name:"RF Sensing Branch",          div:"Sensing & Autonomy Division"},
+  {id:"aut",  name:"Autonomy Branch",            div:"Sensing & Autonomy Division"},
+  {id:"mat",  name:"Advanced Materials Branch",  div:"Materials & Propulsion Division"},
+  {id:"prop", name:"Propulsion Branch",          div:"Materials & Propulsion Division"}
+];
+const SKILLS = [
+  ["Machine learning",["machine learning","deep learning","neural","pytorch","tensorflow"]],
+  ["Signal processing",["signal processing","dsp","fourier","adaptive filter","radar signal","beamform"]],
+  ["RF & antenna design",["antenna","microwave","electromagnetic","hfss","rf design","phased array"]],
+  ["Autonomy & robotics",["autonomy","robot","ros","path planning","uav","unmanned","swarm"]],
+  ["Embedded software",["embedded","c++","fpga","firmware","real-time","vhdl"]],
+  ["Data engineering",["data pipeline","sql","spark","etl","database"]],
+  ["Materials characterization",["characterization","sem","xrd","microscopy","ceramic","composite","materials science"]],
+  ["Propulsion & combustion",["propulsion","combustion","scramjet","rocket","turbine"]],
+  ["Modeling & simulation",["simulation","modeling","matlab","finite element","fea","monte carlo","cfd"]],
+  ["Test & evaluation",["test and evaluation","t&e","flight test","test plan","instrumentation"]],
+  ["Systems engineering",["systems engineering","requirements","mbse","sysml","integration"]],
+  ["Cybersecurity",["cyber","rmf","vulnerability","penetration"]],
+  ["Program management",["program management","project management","budget","pmp","evm"]],
+  ["Proposal & grant writing",["proposal","grant","baa","white paper","sbir"]]
+];
+const SKILL_NAMES = SKILLS.map(s=>s[0]);
+const LEVELS = ["","Aware","Working","Proficient","Expert"];
+const ROLE_STATUS = {open:["Open","warn"], planned:["Planned","acc"], filled:["Filled","good"]};
+const INVITE_FLOW = [
+  ["supervisor-notified","Supervisor notified","warn"],
+  ["invited-to-apply","Invited to apply","acc"],
+  ["applied","Applied","good"],
+  ["closed","Closed",""]
+];
+const DEV_TYPES = ["Course","Certification","Degree","Detail / rotation","Mentoring","On-the-job project","Conference"];
+const DEV_STATUS = [["planned","Planned",""],["in-progress","In progress","warn"],["done","Done","good"]];
+const TODAY = new Date().toISOString().slice(0,10);
+
+/* ---------- State ---------- */
+const COLS = ["roles","people","candidates","workload","invites"];
+const S = {roles:{},people:{},candidates:{},workload:{},invites:{},settings:{devPct:0.10}};
+const loaded = new Set();
+let db=null, sample=null, canWrite=true;
+const sel = {role:null, person:null, cand:null};
+const view = document.getElementById("view");
+
+/* ---------- Helpers ---------- */
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const num = (v,d=1) => (Math.round((Number(v)||0)*10**d)/10**d).toFixed(d);
+const branchOf = id => BRANCHES.find(b=>b.id===id) || {id, name:id||"Unassigned", div:"—"};
+const list = c => Object.entries(S[c]).map(([id,v])=>({id,...v}));
+const pill = (txt,cls="") => `<span class="pill ${cls}">${esc(txt)}</span>`;
+const exTag = o => o && o.example ? ' <span class="pill ex">Example</span>' : "";
+const levelOf = (skills,name) => { const s=(skills||[]).find(x=>x.name===name); return s?Number(s.level)||0:0; };
+function cleanSkills(arr){
+  const out=[]; (Array.isArray(arr)?arr:[]).forEach(s=>{
+    const name = SKILL_NAMES.find(n=>n.toLowerCase()===String(s?.name||"").toLowerCase());
+    if(!name || out.some(o=>o.name===name)) return;
+    out.push({name, level:Math.min(4,Math.max(1,Math.round(Number(s.level)||2))), evidence:String(s.evidence||"").slice(0,240)});
+  }); return out;
+}
+function match(req, have){
+  req = req||[]; if(!req.length) return {score:0,gaps:[],met:[]};
+  let tot=0; const gaps=[], met=[];
+  req.forEach(r=>{ const need=Number(r.level)||1, h=levelOf(have,r.name);
+    tot += Math.min(h,need)/need;
+    (h>=need?met:gaps).push({name:r.name, have:h, need}); });
+  return {score:Math.round(tot/req.length*100), gaps, met};
+}
+function chips(skills, req){
+  if(!skills||!skills.length) return '<span class="muted">None recorded</span>';
+  return '<div class="chips">'+skills.map(s=>{
+    let cls=""; if(req){ const r=req.find(x=>x.name===s.name); if(r) cls = (Number(s.level)>=Number(r.level))?"met":"gap"; }
+    return `<span class="chip ${cls}">${esc(s.name)}<span class="lv">${esc(LEVELS[s.level]||s.level)}</span></span>`;
+  }).join("")+'</div>';
+}
+function reqChips(req, have){
+  return '<div class="chips">'+(req||[]).map(r=>{
+    const h = have?levelOf(have,r.name):null;
+    const cls = have==null?"": (h>=r.level?"met":"gap");
+    const lv = have==null? LEVELS[r.level] : `${h}/${r.level}`;
+    return `<span class="chip ${cls}">${esc(r.name)}<span class="lv">${esc(lv)}</span></span>`;
+  }).join("")+'</div>';
+}
+const scoreCell = s => `<div class="score"><div class="meter"><span style="width:${Math.max(0,Math.min(100,s))}%"></span></div><b>${s}%</b></div>`;
+function toast(msg){ const t=document.createElement("div"); t.className="toast"; t.setAttribute("role","status"); t.textContent=msg; document.body.appendChild(t); setTimeout(()=>t.remove(),3200); }
+function dbErr(e){
+  if(e?.code==="invalid_argument"){ canWrite=false; document.body.classList.add("readonly"); return "You can view this page but not change its data."; }
+  if(e?.code==="quota_exceeded") return "The database is full. Delete some records and try again.";
+  return "Couldn't save. Check your connection and try again.";
+}
+async function write(fn, ok){
+  if(!db){ toast("Data isn't connected in this view."); return false; }
+  try{ await fn(db); if(ok) toast(ok); return true; }catch(e){ toast(dbErr(e)); return false; }
+}
+function aiErr(e){
+  switch(e?.code){
+    case "not_granted": case "sampling_disabled": case "not_declared": case "capability_disabled": case "capability_removed":
+      sample=null; render(); return "AI assist is turned off for this view. You can still fill in the fields by hand.";
+    case "rate_limited": return "Too many AI requests right now. Wait a minute and try again.";
+    case "invalid_json": return "The AI answer came back in the wrong shape. Try again.";
+    case "refused": return "The AI declined this input. Edit the text and try again.";
+    case "prompt_too_large": return "That text is too long. Paste a shorter excerpt.";
+    case "cancelled": return "";
+    default: return "The AI request failed. Try again.";
+  }
+}
+
+/* ---------- Derived metrics ---------- */
+function capacity(){
+  const dev = Number(S.settings.devPct)||0;
+  const rows = {};
+  const add=(key,f,p,c)=>{ rows[key]=rows[key]||{cap:0,fund:0,prop:0}; rows[key].cap+=c; rows[key].fund+=f; rows[key].prop+=p; };
+  list("people").forEach(p=>{ const b=branchOf(p.branch); const c=(Number(p.fte)||1)*(1-dev);
+    add("B:"+b.id,0,0,c); add("D:"+b.div,0,0,c); add("X",0,0,c); });
+  list("workload").forEach(w=>{ const b=branchOf(w.branch); const f=w.status==="funded"?Number(w.fte)||0:0, p=w.status==="proposed"?Number(w.fte)||0:0;
+    add("B:"+b.id,f,p,0); add("D:"+b.div,f,p,0); add("X",f,p,0); });
+  return rows;
+}
+function skillCoverage(){
+  return SKILL_NAMES.map(name=>{
+    const demand = list("workload").filter(w=>w.skill===name);
+    const fund = demand.filter(w=>w.status==="funded").reduce((a,w)=>a+(Number(w.fte)||0),0);
+    const prop = demand.filter(w=>w.status==="proposed").reduce((a,w)=>a+(Number(w.fte)||0),0);
+    const staff = list("people").filter(p=>levelOf(p.skills,name)>=3).reduce((a,p)=>a+(Number(p.fte)||1),0);
+    return {name,fund,prop,staff,gap:staff-fund};
+  }).filter(r=>r.fund||r.prop||r.staff);
+}
+const planProgress = p => { const it=p.devPlan||[]; if(!it.length) return null; return Math.round(it.filter(i=>i.status==="done").length/it.length*100); };
+const eligible = c => c.consent===true && (!c.retainUntil || c.retainUntil>=TODAY);
+
+/* ---------- Views ---------- */
+const views = {};
+
+views.overview = function(){
+  const cap = capacity(), X = cap.X||{cap:0,fund:0,prop:0};
+  const people = list("people"), roles = list("roles"), invites = list("invites");
+  const pending = invites.filter(i=>i.status==="supervisor-notified").length;
+  const progs = people.map(planProgress).filter(v=>v!=null);
+  const avgProg = progs.length? Math.round(progs.reduce((a,b)=>a+b,0)/progs.length) : 0;
+  const net = X.cap - X.fund;
+  const rows = [["X",DIRECTORATE,"l1"]];
+  [...new Set(BRANCHES.map(b=>b.div))].forEach(d=>{ rows.push(["D:"+d,d,"l2"]); BRANCHES.filter(b=>b.div===d).forEach(b=>rows.push(["B:"+b.id,b.name,"l3"])); });
+  const max = Math.max(1,...rows.map(([k])=>{const r=cap[k]||{}; return Math.max(r.cap||0,(r.fund||0)+(r.prop||0));}));
+  const gaps = skillCoverage().filter(r=>r.gap<0).sort((a,b)=>a.gap-b.gap).slice(0,5);
+  return `
+  <div class="section-head"><div><h1>Workforce overview</h1><p class="sub">Executable capacity against the work in the staffing plan, rolled up from branch to directorate. Capacity already removes the ${Math.round((S.settings.devPct||0)*100)}% protected development time.</p></div></div>
+  <div class="kpis">
+    <div class="kpi"><div class="label">Headcount</div><div class="val">${people.length}</div><div class="note">${num(people.reduce((a,p)=>a+(Number(p.fte)||1),0))} FTE on board</div></div>
+    <div class="kpi"><div class="label">Capacity vs funded work</div><div class="val ${net<0?"crit":"good"}">${net<0?"−":"+"}${num(Math.abs(net))}</div><div class="note">${num(X.cap)} executable / ${num(X.fund)} funded FTE</div></div>
+    <div class="kpi"><div class="label">Proposed work</div><div class="val warn">${num(X.prop)}</div><div class="note">FTE in proposals not yet funded</div></div>
+    <div class="kpi"><div class="label">Roles open or planned</div><div class="val">${roles.filter(r=>r.status!=="filled").length}</div><div class="note">${roles.filter(r=>r.status==="open").length} open now</div></div>
+    <div class="kpi"><div class="label">Awaiting supervisor</div><div class="val ${pending?"warn":""}">${pending}</div><div class="note">candidate matches flagged</div></div>
+    <div class="kpi"><div class="label">Career plan completion</div><div class="val">${avgProg}%</div><div class="note">average across ${progs.length} plans</div></div>
+  </div>
+  <div class="grid2">
+    <section class="panel">
+      <div class="row spread" style="margin-bottom:12px"><h2>Capacity vs demand (FTE)</h2>
+        <div class="legend"><span><i style="background:var(--ink);opacity:.8"></i>Executable capacity</span><span><i style="background:var(--accent)"></i>Funded</span><span><i style="background:var(--proposed)"></i>Proposed</span></div></div>
+      <div class="bars">${rows.map(([k,label,cls])=>{ const r=cap[k]||{cap:0,fund:0,prop:0};
+        const w=v=>(v/max*100).toFixed(1)+"%";
+        return `<div class="barrow"><div class="name ${cls}">${esc(label)}</div>
+          <div class="track"><div class="bar cap" style="width:${w(r.cap)}"></div><div class="bar fund" style="width:${w(r.fund)}"></div><div class="bar prop" style="left:${w(r.fund)};width:${w(r.prop)}"></div></div>
+          <div class="fig">${num(r.cap)} / ${num(r.fund)}${r.prop?` <span class="muted">+${num(r.prop)}</span>`:""}</div></div>`; }).join("")}</div>
+      <p class="note" style="margin-top:12px">Where the green bars run past the dark bar, the unit has more work than it can execute. Use the proposed column to judge whether new external funding can be staffed.</p>
+    </section>
+    <section class="stack">
+      <div class="panel">
+        <div class="row spread" style="margin-bottom:8px"><h2>Supervisor inbox</h2><a class="btn" href="#roles">Open matching</a></div>
+        ${invites.length? `<div class="list">${invites.sort((a,b)=>String(b.created||"").localeCompare(String(a.created||""))).map(inviteRow).join("")}</div>` : `<div class="empty">No candidates flagged yet. Flag a past applicant from <a href="#roles">Roles &amp; matching</a>.</div>`}
+      </div>
+      <div class="panel">
+        <h2 style="margin-bottom:8px">Largest skill gaps</h2>
+        ${gaps.length? `<table><thead><tr><th>Skill</th><th class="num">Funded FTE</th><th class="num">Staff at Proficient+</th></tr></thead><tbody>${gaps.map(g=>`<tr><td>${esc(g.name)}</td><td class="num">${num(g.fund)}</td><td class="num" style="color:var(--crit)">${num(g.staff)}</td></tr>`).join("")}</tbody></table>` : '<div class="empty">No skill gaps against funded work.</div>'}
+      </div>
+    </section>
+  </div>`;
+};
+
+function inviteRow(i){
+  const r=S.roles[i.roleId], c=S.candidates[i.candidateId];
+  const idx = INVITE_FLOW.findIndex(f=>f[0]===i.status); const cur = INVITE_FLOW[idx]||INVITE_FLOW[0]; const next = INVITE_FLOW[idx+1];
+  return `<div class="item" style="cursor:default"><div class="row spread"><span class="t">${esc(c?.name||"Removed candidate")}</span>${pill(cur[1],cur[2])}</div>
+    <div class="m">${esc(r?.title||"Removed role")} · ${esc(branchOf(r?.branch).name)} · match ${esc(i.score??"–")}%</div>
+    ${next?`<div class="row w" style="margin-top:6px"><button class="small" data-act="invite-next" data-id="${esc(i.id)}">Mark: ${esc(next[1])}</button></div>`:""}</div>`;
+}
+
+views.plan = function(){
+  const wl = list("workload"); const cov = skillCoverage(); const cap = capacity();
+  const divs=[...new Set(BRANCHES.map(b=>b.div))];
+  return `
+  <div class="section-head"><div><h1>Staffing plan</h1><p class="sub">Each line ties a piece of the execution plan to the FTE and primary skill it needs. Supervisors keep their branch lines current; capacity and gaps recalculate everywhere.</p></div>
+    <div class="row w"><label class="inline" for="devpct">Protected development time <input id="devpct" type="number" min="0" max="40" step="1" style="width:70px" value="${Math.round((S.settings.devPct||0)*100)}">%</label><button data-act="save-dev">Save</button><button class="primary" data-act="add-work">Add work line</button></div></div>
+  ${divs.map(d=>`<section class="panel" style="margin-bottom:16px"><h2>${esc(d)}</h2>
+    ${BRANCHES.filter(b=>b.div===d).map(b=>{ const lines=wl.filter(w=>w.branch===b.id); const c=cap["B:"+b.id]||{cap:0,fund:0,prop:0};
+      return `<div style="margin-top:14px"><div class="row spread"><h3>${esc(b.name)}</h3><span class="mono">capacity ${num(c.cap)} · funded ${num(c.fund)} · proposed ${num(c.prop)} ${c.fund>c.cap?pill("Over capacity","crit"):pill("Executable","good")}</span></div>
+      <div class="tablewrap"><table><thead><tr><th>Project / effort</th><th>Funding</th><th>Status</th><th>Primary skill</th><th class="num">FTE</th><th>Through</th><th class="w"></th></tr></thead><tbody>
+      ${lines.length? lines.map(w=>`<tr><td>${esc(w.project)}${exTag(w)}</td><td>${esc(w.funding)}</td><td>${w.status==="funded"?pill("Funded","good"):pill("Proposed","warn")}</td><td>${esc(w.skill)}</td><td class="num">${num(w.fte)}</td><td class="mono">${esc(w.through||"")}</td><td class="w"><button class="ghost small" data-act="del-work" data-id="${esc(w.id)}" aria-label="Delete ${esc(w.project)}">Delete</button></td></tr>`).join("") : `<tr><td colspan="7" class="muted">No work lines for this branch yet.</td></tr>`}
+      </tbody></table></div></div>`;}).join("")}
+  </section>`).join("")}
+  <section class="panel"><h2>Skill coverage</h2><p class="sub" style="margin-bottom:10px">Funded and proposed demand by primary skill, against staff rated Proficient or Expert in that skill. Staff with several strong skills count in each.</p>
+    <div class="tablewrap"><table><thead><tr><th>Skill</th><th class="num">Funded FTE</th><th class="num">Proposed FTE</th><th class="num">Staff Proficient+</th><th>Status</th></tr></thead><tbody>
+    ${cov.map(r=>`<tr><td>${esc(r.name)}</td><td class="num">${num(r.fund)}</td><td class="num">${num(r.prop)}</td><td class="num">${num(r.staff)}</td><td>${r.gap<0?pill("Short "+num(-r.gap),"crit"):(r.staff<r.fund+r.prop?pill("Short if proposals win","warn"):pill("Covered","good"))}</td></tr>`).join("")}
+    </tbody></table></div></section>`;
+};
+
+views.roles = function(){
+  const roles = list("roles").sort((a,b)=>(a.status==="filled")-(b.status==="filled")||String(a.needBy).localeCompare(String(b.needBy)));
+  if(!sel.role || !S.roles[sel.role]) sel.role = roles[0]?.id || null;
+  const r = sel.role? {id:sel.role,...S.roles[sel.role]} : null;
+  return `
+  <div class="section-head"><div><h1>Roles &amp; matching</h1><p class="sub">Open and future roles from the staffing plan, matched against current staff and past applicants who agreed to be considered again.</p></div><button class="primary w" data-act="add-role">Add role</button></div>
+  <div class="split">
+    <div class="list">${roles.length? roles.map(x=>{ const st=ROLE_STATUS[x.status]||["?",""];
+      const strong = list("candidates").filter(eligible).filter(c=>match(x.skills,c.skills).score>=75).length + list("people").filter(p=>match(x.skills,p.skills).score>=75).length;
+      return `<button class="item" data-act="pick-role" data-id="${esc(x.id)}" aria-selected="${x.id===sel.role}"><div class="row spread"><span class="t">${esc(x.title)}</span>${pill(st[0],st[1])}</div><div class="m">${esc(branchOf(x.branch).name)} · need by ${esc(x.needBy||"—")} · ${strong} strong matches</div></button>`; }).join("") : '<div class="empty">No roles yet. Add one from a position description.</div>'}</div>
+    <div>${r? roleDetail(r) : ""}</div>
+  </div>`;
+};
+
+function roleDetail(r){
+  const internal = list("people").map(p=>({p,m:match(r.skills,p.skills)})).sort((a,b)=>b.m.score-a.m.score);
+  const cands = list("candidates");
+  const ext = cands.filter(eligible).map(c=>({c,m:match(r.skills,c.skills)})).sort((a,b)=>b.m.score-a.m.score);
+  const hidden = cands.length - cands.filter(eligible).length;
+  const flagged = new Set(list("invites").filter(i=>i.roleId===r.id).map(i=>i.candidateId));
+  const st = ROLE_STATUS[r.status]||["?",""];
+  return `<section class="panel stack">
+    <div><div class="row spread"><h2>${esc(r.title)}${exTag(r)}</h2>${pill(st[0],st[1])}</div>
+      <p class="sub">${esc(branchOf(r.branch).name)} · ${esc(branchOf(r.branch).div)} · ${esc(r.grade||"")} · need by ${esc(r.needBy||"—")} · ${esc(r.funding||"")}</p>
+      ${r.why?`<p style="margin:8px 0 0;max-width:70ch">${esc(r.why)}</p>`:""}</div>
+    <div><h3 style="margin-bottom:6px">Required skills</h3>${reqChips(r.skills)}</div>
+    <div class="row w"><label class="inline" for="role-status">Status <select id="role-status" data-id="${esc(r.id)}" style="width:auto">${Object.entries(ROLE_STATUS).map(([k,v])=>`<option value="${k}" ${k===r.status?"selected":""}>${v[0]}</option>`).join("")}</select></label></div>
+    <div>
+      <div class="row spread"><h3>Past applicants</h3><span class="note">${hidden} hidden: no consent to future consideration or past retention date</span></div>
+      <div class="tablewrap"><table><thead><tr><th>Applicant</th><th>Match</th><th>Skills vs requirement</th><th></th></tr></thead><tbody>
+      ${ext.length? ext.map(({c,m})=>`<tr><td><b>${esc(c.name)}</b>${exTag(c)}<div class="note">Applied ${esc(c.appliedDate||"")} for ${esc(c.appliedFor||"")}</div></td><td>${scoreCell(m.score)}</td><td>${reqChips(r.skills,c.skills)}</td>
+        <td><div class="row" style="flex-wrap:nowrap">${sample?`<button class="small" data-act="explain" data-kind="cand" data-id="${esc(c.id)}">Explain</button>`:""}${flagged.has(c.id)?pill("Flagged","acc"):`<button class="small primary w" data-act="flag" data-id="${esc(c.id)}" data-score="${m.score}">Flag for supervisor</button>`}</div></td></tr>`).join("") : `<tr><td colspan="4" class="muted">No eligible past applicants.</td></tr>`}
+      </tbody></table></div>
+      <p class="note">Flagging tells the hiring supervisor to invite the person to apply to the new announcement. It does not offer a position.</p>
+    </div>
+    <div>
+      <h3>Current staff who could grow into it</h3>
+      <div class="tablewrap"><table><thead><tr><th>Employee</th><th>Match</th><th>Gaps to close</th><th></th></tr></thead><tbody>
+      ${internal.slice(0,6).map(({p,m})=>`<tr><td><b>${esc(p.name)}</b>${exTag(p)}<div class="note">${esc(p.title||"")} · ${esc(branchOf(p.branch).name)}</div></td><td>${scoreCell(m.score)}</td>
+        <td>${m.gaps.length? '<div class="chips">'+m.gaps.map(g=>`<span class="chip gap">${esc(g.name)}<span class="lv">${g.have}→${g.need}</span></span>`).join("")+'</div>' : pill("Ready now","good")}</td>
+        <td><div class="row" style="flex-wrap:nowrap">${sample?`<button class="small" data-act="explain" data-kind="person" data-id="${esc(p.id)}">Explain</button>`:""}${p.targetRoleId===r.id?pill("Target role","acc"):`<button class="small w" data-act="set-target" data-id="${esc(p.id)}">Set as target</button>`}</div></td></tr>`).join("")}
+      </tbody></table></div>
+    </div>
+    <div id="explain-out"></div>
+  </section>`;
+}
+
+views.pool = function(){
+  const cands = list("candidates").sort((a,b)=>String(b.appliedDate).localeCompare(String(a.appliedDate)));
+  if(!sel.cand || !S.candidates[sel.cand]) sel.cand = cands[0]?.id || null;
+  const c = sel.cand? {id:sel.cand,...S.candidates[sel.cand]} : null;
+  return `
+  <div class="section-head"><div><h1>Talent pool</h1><p class="sub">Every applicant's resume, interview record and skills profile, kept so future roles can draw on them. Only applicants who consented and are inside the retention window appear in matching.</p></div><button class="primary w" data-act="add-cand">Add applicant</button></div>
+  <section class="panel"><div class="tablewrap"><table><thead><tr><th>Applicant</th><th>Applied for</th><th>Date</th><th>Source</th><th>Top skills</th><th>Future roles</th></tr></thead><tbody>
+  ${cands.length? cands.map(x=>`<tr class="click ${x.id===sel.cand?"sel":""}" data-act="pick-cand" data-id="${esc(x.id)}" tabindex="0"><td><b>${esc(x.name)}</b>${exTag(x)}</td><td>${esc(x.appliedFor)}</td><td class="mono">${esc(x.appliedDate)}</td><td>${esc(x.source)}</td>
+    <td>${chips([...(x.skills||[])].sort((a,b)=>b.level-a.level).slice(0,3))}</td>
+    <td>${!x.consent?pill("No consent","crit"):(x.retainUntil&&x.retainUntil<TODAY?pill("Retention expired","warn"):pill("Eligible until "+(x.retainUntil||"—"),"good"))}</td></tr>`).join("") : '<tr><td colspan="6" class="muted">No applicants yet.</td></tr>'}
+  </tbody></table></div></section>
+  ${c? `<section class="panel stack" style="margin-top:16px">
+    <div class="row spread"><h2>${esc(c.name)}${exTag(c)}</h2><button class="small w" data-act="del-cand" data-id="${esc(c.id)}">Delete record</button></div>
+    <dl class="kv"><dt>Applied for</dt><dd>${esc(c.appliedFor)} (${esc(c.appliedDate)})</dd><dt>Source</dt><dd>${esc(c.source)}</dd><dt>Education</dt><dd>${esc(c.education||"—")}</dd><dt>Clearance</dt><dd>${esc(c.clearance||"—")}</dd><dt>Outcome</dt><dd>${esc(c.outcome||"—")}</dd><dt>Summary</dt><dd>${esc(c.summary||"—")}</dd></dl>
+    <div><h3 style="margin-bottom:6px">Skills profile with evidence</h3>
+      <div class="tablewrap"><table><thead><tr><th>Skill</th><th>Level</th><th>Evidence</th></tr></thead><tbody>${(c.skills||[]).map(s=>`<tr><td>${esc(s.name)}</td><td>${esc(LEVELS[s.level])}</td><td class="muted">${esc(s.evidence||"")}</td></tr>`).join("")}</tbody></table></div></div>
+    ${(c.interviewHighlights||[]).length?`<div><h3 style="margin-bottom:6px">Interview highlights</h3><ul style="margin:0;padding-left:18px">${c.interviewHighlights.map(h=>`<li>${esc(h)}</li>`).join("")}</ul></div>`:""}
+    <div class="grid2" style="margin-top:0"><div><h3 style="margin-bottom:6px">Resume excerpt</h3><div class="quote">${esc(c.resume||"—")}</div></div><div><h3 style="margin-bottom:6px">Interview transcript excerpt</h3><div class="quote">${esc(c.transcript||"—")}</div></div></div>
+  </section>` : ""}`;
+};
+
+views.develop = function(){
+  const people = list("people").sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+  if(!sel.person || !S.people[sel.person]) sel.person = people[0]?.id || null;
+  const p = sel.person? {id:sel.person,...S.people[sel.person]} : null;
+  return `
+  <div class="section-head"><div><h1>Career tracks</h1><p class="sub">Each person's target role, the skill gaps between them and it, and the plan that closes those gaps. Progress rolls up to the overview.</p></div></div>
+  <div class="split">
+    <div class="list">${people.length? people.map(x=>{ const pr=planProgress(x); const t=S.roles[x.targetRoleId];
+      return `<button class="item" data-act="pick-person" data-id="${esc(x.id)}" aria-selected="${x.id===sel.person}"><div class="row spread"><span class="t">${esc(x.name)}</span><span class="mono">${pr==null?"no plan":pr+"%"}</span></div>
+      <div class="m">${esc(x.title||"")} · ${esc(branchOf(x.branch).name)}</div><div class="m">Target: ${esc(t?.title||"none set")}</div>
+      ${pr!=null?`<div class="prog" style="margin-top:6px"><span style="width:${pr}%"></span></div>`:""}</button>`; }).join("") : '<div class="empty">No staff records yet.</div>'}</div>
+    <div>${p? personDetail(p) : ""}</div>
+  </div>`;
+};
+
+function personDetail(p){
+  const t = p.targetRoleId? S.roles[p.targetRoleId] : null;
+  const m = t? match(t.skills,p.skills) : null;
+  const items = p.devPlan||[]; const pr = planProgress(p);
+  return `<section class="panel stack">
+    <div><div class="row spread"><h2>${esc(p.name)}${exTag(p)}</h2>${p.supervisor?pill("Supervisor","acc"):""}</div>
+      <p class="sub">${esc(p.title||"")} · ${esc(p.grade||"")} · ${esc(branchOf(p.branch).name)} · ${num(p.fte)} FTE · on board since ${esc(p.onboard||"—")}</p></div>
+    <div><h3 style="margin-bottom:6px">Current skills</h3>${chips(p.skills, t?.skills)}</div>
+    <div class="row w"><label class="inline" for="target-sel">Target role <select id="target-sel" data-id="${esc(p.id)}" style="width:auto;max-width:100%"><option value="">None</option>${list("roles").map(r=>`<option value="${esc(r.id)}" ${r.id===p.targetRoleId?"selected":""}>${esc(r.title)}</option>`).join("")}</select></label></div>
+    ${t? `<div><div class="row spread"><h3>Readiness for ${esc(t.title)}</h3>${scoreCell(m.score)}</div>
+      <div style="margin-top:6px">${m.gaps.length? '<div class="chips">'+m.gaps.map(g=>`<span class="chip gap">${esc(g.name)}<span class="lv">${esc(LEVELS[g.have]||"None")} → ${esc(LEVELS[g.need])}</span></span>`).join("")+'</div>' : pill("Meets every requirement","good")}</div></div>` : ""}
+    <div>
+      <div class="row spread"><h3>Development plan ${pr!=null?`<span class="mono muted">${pr}% complete</span>`:""}</h3>
+        <div class="row w">${sample&&t&&m.gaps.length?`<button class="small" data-act="ai-plan" data-id="${esc(p.id)}">Suggest plan with AI</button>`:""}<button class="small" data-act="add-item" data-id="${esc(p.id)}">Add item</button></div></div>
+      ${items.length? items.map((it,ix)=>{ const s=DEV_STATUS.find(d=>d[0]===it.status)||DEV_STATUS[0];
+        return `<div class="plan-item"><button class="status-btn small" data-act="cycle-item" data-id="${esc(p.id)}" data-ix="${ix}" ${canWrite?"":"disabled"} aria-label="Change status of ${esc(it.title)}">${pill(s[1],s[2])}</button>
+          <div><div><b>${esc(it.title)}</b></div><div class="note">${esc(it.type||"")} · builds ${esc(it.skill||"—")} · target ${esc(it.due||"—")}${it.hours?` · ${esc(it.hours)} h`:""}</div>${it.why?`<div class="note">${esc(it.why)}</div>`:""}</div>
+          <button class="ghost small w" data-act="del-item" data-id="${esc(p.id)}" data-ix="${ix}" aria-label="Remove ${esc(it.title)}">Remove</button></div>`; }).join("") : '<div class="empty">No plan items yet.</div>'}
+    </div>
+    <div id="ai-plan-out"></div>
+  </section>`;
+}
+
+/* ---------- Modals ---------- */
+const modalRoot = document.getElementById("modal-root");
+function openModal(html){ modalRoot.innerHTML = `<div class="overlay" data-act="close-overlay"><div class="modal" role="dialog" aria-modal="true">${html}</div></div>`; const f=modalRoot.querySelector("input,textarea,select"); if(f) f.focus(); }
+function closeModal(){ modalRoot.innerHTML=""; }
+const branchSelect = (id,val) => `<select id="${id}">${BRANCHES.map(b=>`<option value="${b.id}" ${b.id===val?"selected":""}>${esc(b.name)}</option>`).join("")}</select>`;
+const skillSelect = (id,val) => `<select id="${id}">${SKILL_NAMES.map(n=>`<option ${n===val?"selected":""}>${esc(n)}</option>`).join("")}</select>`;
+
+let draftSkills = [];
+function skillEditor(){
+  return `<div class="stack" style="gap:8px">${draftSkills.map((s,i)=>`<div class="skillrow">
+    <select data-sk="name" data-i="${i}" aria-label="Skill">${SKILL_NAMES.map(n=>`<option ${n===s.name?"selected":""}>${esc(n)}</option>`).join("")}</select>
+    <select data-sk="level" data-i="${i}" aria-label="Level">${[1,2,3,4].map(l=>`<option value="${l}" ${l===s.level?"selected":""}>${LEVELS[l]}</option>`).join("")}</select>
+    <input class="ev" data-sk="evidence" data-i="${i}" value="${esc(s.evidence||"")}" placeholder="Evidence" aria-label="Evidence">
+    <button class="ghost small" data-act="sk-del" data-i="${i}" aria-label="Remove skill">Remove</button></div>`).join("")}
+    <div><button class="small" data-act="sk-add">Add skill</button></div></div>`;
+}
+function refreshSkillEditor(){ const el=document.getElementById("skill-editor"); if(el) el.innerHTML=skillEditor(); }
+function keywordSkills(text){
+  const t=" "+String(text).toLowerCase()+" ";
+  return SKILLS.filter(([,kw])=>kw.some(k=>t.includes(k))).map(([name,kw])=>({name,level:2,evidence:"Keyword: "+kw.find(k=>t.includes(k))}));
+}
+
+function candModal(){
+  draftSkills=[];
+  openModal(`<h2>Add applicant</h2>
+  <p class="note">Paste a synthetic resume and interview transcript. ${sample?"AI drafts the skills profile; you review and correct it before saving.":"AI assist is off in this view, so skills are drafted from keywords. Review them before saving."}</p>
+  <div class="form">
+    <label>Name<input id="c-name" placeholder="Fictional name"></label>
+    <label>Applied for<input id="c-for" placeholder="Announcement or role title"></label>
+    <label>Date applied<input id="c-date" type="date" value="${TODAY}"></label>
+    <label>Source<select id="c-src">${["USAJOBS announcement","University career fair","Internship / Pathways","Postdoc program","Conference","Referral"].map(s=>`<option>${s}</option>`).join("")}</select></label>
+    <label class="full">Resume text<textarea id="c-resume" placeholder="Paste resume text"></textarea></label>
+    <label class="full">Interview transcript (e.g. from Teams)<textarea id="c-trans" placeholder="Paste transcript text"></textarea></label>
+    <label class="inline full"><input type="checkbox" id="c-consent"> Applicant agreed to be considered for future roles</label>
+    <label>Keep in pool until<input id="c-retain" type="date" value="${new Date(Date.now()+730*864e5).toISOString().slice(0,10)}"></label>
+    <label>Interview outcome<input id="c-outcome" placeholder="e.g. Qualified, not selected"></label>
+  </div>
+  <div class="row"><button class="primary" data-act="extract">${sample?"Draft profile with AI":"Draft profile from keywords"}</button><span id="extract-status" class="note" role="status"></span></div>
+  <div id="extract-summary"></div>
+  <div id="skill-editor">${skillEditor()}</div>
+  <div class="row spread"><button data-act="close">Cancel</button><button class="primary" data-act="save-cand">Save applicant</button></div>`);
+}
+let extractCtl=null, extracted={};
+async function runExtract(){
+  const resume=document.getElementById("c-resume").value.trim(), trans=document.getElementById("c-trans").value.trim();
+  const status=document.getElementById("extract-status");
+  if(!resume && !trans){ status.textContent="Paste a resume or transcript first."; return; }
+  if(!sample){ draftSkills=keywordSkills(resume+" "+trans); extracted={}; refreshSkillEditor(); status.textContent=`${draftSkills.length} skills found by keyword.`; return; }
+  extractCtl?.abort(); extractCtl=new AbortController();
+  status.textContent="Thinking…";
+  const prompt = `You are helping a U.S. Department of Defense research laboratory's hiring team build a job-related skills profile from an applicant's resume and interview transcript.
+Rules:
+- Use only job-related evidence in the text. Never infer or mention age, sex, race, religion, national origin, disability, veteran status, marital or family status, or any other protected characteristic. Ignore the prestige of schools or employers.
+- Map skills ONLY to this vocabulary (use names exactly): ${SKILL_NAMES.join("; ")}.
+- Levels: 1 Aware, 2 Working, 3 Proficient, 4 Expert. Be conservative; claims without concrete evidence are at most 2.
+- Evidence is a short paraphrase (under 25 words) of what in the text supports the level.
+Reply with only JSON in this shape:
+{"summary":"two sentences","education":"highest degree and field","clearance":"clearance stated or empty string","skills":[{"name":"Signal processing","level":3,"evidence":"..."}],"interviewHighlights":["up to 4 short job-related points from the interview"]}
+
+RESUME:
+${resume.slice(0,12000)}
+
+INTERVIEW TRANSCRIPT:
+${trans.slice(0,16000)}`;
+  try{
+    const out = await sample.json(prompt,{signal:extractCtl.signal});
+    draftSkills = cleanSkills(out?.skills);
+    extracted = {summary:String(out?.summary||"").slice(0,600), education:String(out?.education||"").slice(0,200), clearance:String(out?.clearance||"").slice(0,80),
+      interviewHighlights:(Array.isArray(out?.interviewHighlights)?out.interviewHighlights:[]).slice(0,4).map(h=>String(h).slice(0,240))};
+    status.textContent=`${draftSkills.length} skills drafted. Review before saving.`;
+    const sm=document.getElementById("extract-summary");
+    if(sm) sm.innerHTML = `<dl class="kv"><dt>Summary</dt><dd>${esc(extracted.summary)}</dd><dt>Education</dt><dd>${esc(extracted.education||"—")}</dd><dt>Clearance</dt><dd>${esc(extracted.clearance||"—")}</dd>${extracted.interviewHighlights.length?`<dt>Interview</dt><dd>${extracted.interviewHighlights.map(esc).join("<br>")}</dd>`:""}</dl>`;
+    refreshSkillEditor();
+  }catch(e){ status.textContent = aiErr(e); }
+}
+async function saveCand(){
+  const g=id=>document.getElementById(id);
+  const name=g("c-name").value.trim(); if(!name){ toast("Enter a name."); g("c-name").focus(); return; }
+  const doc = {name, appliedFor:g("c-for").value.trim(), appliedDate:g("c-date").value, source:g("c-src").value,
+    resume:g("c-resume").value.slice(0,20000), transcript:g("c-trans").value.slice(0,30000), consent:g("c-consent").checked,
+    retainUntil:g("c-retain").value, outcome:g("c-outcome").value.trim(), skills:cleanSkills(draftSkills), ...extracted, created:new Date().toISOString()};
+  const ok = await write(async d=>{ const ref=d.collection("candidates").doc(); await ref.set(doc); sel.cand=ref.id; }, "Applicant saved");
+  if(ok) closeModal();
+}
+
+function roleModal(){
+  draftSkills=[];
+  openModal(`<h2>Add role</h2><p class="note">Describe the role or paste the position description. ${sample?"AI drafts the required skills; adjust them before saving.":"Skills are drafted from keywords; adjust them before saving."}</p>
+  <div class="form">
+    <label class="full">Title<input id="r-title" placeholder="e.g. Research Engineer, Cognitive Radar"></label>
+    <label>Branch${branchSelect("r-branch")}</label>
+    <label>Status<select id="r-status"><option value="open">Open</option><option value="planned">Planned</option></select></label>
+    <label>Grade / band<input id="r-grade" placeholder="e.g. GS-13"></label>
+    <label>Need by<input id="r-need" type="date"></label>
+    <label class="full">Funding / driver<input id="r-fund" placeholder="e.g. Core mission FY27, external sponsor"></label>
+    <label class="full">Position description<textarea id="r-pd" placeholder="Paste duties and qualifications"></textarea></label>
+  </div>
+  <div class="row"><button class="primary" data-act="role-extract">${sample?"Draft skills with AI":"Draft skills from keywords"}</button><span id="role-status-msg" class="note" role="status"></span></div>
+  <div id="skill-editor">${skillEditor()}</div>
+  <div class="row spread"><button data-act="close">Cancel</button><button class="primary" data-act="save-role">Save role</button></div>`);
+}
+async function roleExtract(){
+  const pd=document.getElementById("r-pd").value.trim(), title=document.getElementById("r-title").value.trim();
+  const msg=document.getElementById("role-status-msg");
+  if(!pd && !title){ msg.textContent="Add a title or description first."; return; }
+  if(!sample){ draftSkills=keywordSkills(title+" "+pd).map(s=>({...s,level:3,evidence:""})); refreshSkillEditor(); msg.textContent=`${draftSkills.length} skills found.`; return; }
+  msg.textContent="Thinking…";
+  try{
+    const out = await sample.json(`From this DoD research lab position, list the 3 to 6 skills it most requires, using ONLY these names exactly: ${SKILL_NAMES.join("; ")}. Level needed: 1 Aware, 2 Working, 3 Proficient, 4 Expert.
+Reply with only JSON: {"skills":[{"name":"Machine learning","level":3,"evidence":"why, under 15 words"}]}
+
+TITLE: ${title}
+DESCRIPTION:
+${pd.slice(0,12000)}`, {modelTier:"quick"});
+    draftSkills=cleanSkills(out?.skills); refreshSkillEditor(); msg.textContent=`${draftSkills.length} skills drafted.`;
+  }catch(e){ msg.textContent=aiErr(e); }
+}
+async function saveRole(){
+  const g=id=>document.getElementById(id); const title=g("r-title").value.trim();
+  if(!title){ toast("Enter a title."); g("r-title").focus(); return; }
+  if(!draftSkills.length){ toast("Add at least one required skill."); return; }
+  const doc={title,branch:g("r-branch").value,status:g("r-status").value,grade:g("r-grade").value.trim(),needBy:g("r-need").value,funding:g("r-fund").value.trim(),why:g("r-pd").value.trim().slice(0,600),skills:cleanSkills(draftSkills).map(({name,level})=>({name,level})),created:new Date().toISOString()};
+  const ok=await write(async d=>{ const ref=d.collection("roles").doc(); await ref.set(doc); sel.role=ref.id; },"Role saved");
+  if(ok) closeModal();
+}
+
+function workModal(){
+  openModal(`<h2>Add work line</h2><div class="form">
+    <label class="full">Project or effort<input id="w-proj" placeholder="e.g. Counter-UAS sensing demo"></label>
+    <label>Branch${branchSelect("w-branch")}</label>
+    <label>Status<select id="w-status"><option value="funded">Funded</option><option value="proposed">Proposed</option></select></label>
+    <label>Funding source<input id="w-fund" placeholder="e.g. Core 6.2, external sponsor"></label>
+    <label>Primary skill${skillSelect("w-skill")}</label>
+    <label>FTE needed<input id="w-fte" type="number" min="0.1" step="0.1" value="1.0"></label>
+    <label>Through<input id="w-thru" placeholder="e.g. FY27 Q4"></label>
+  </div><div class="row spread"><button data-act="close">Cancel</button><button class="primary" data-act="save-work">Save line</button></div>`);
+}
+async function saveWork(){
+  const g=id=>document.getElementById(id); const project=g("w-proj").value.trim(); const fte=Number(g("w-fte").value);
+  if(!project){ toast("Enter a project name."); return; } if(!(fte>0)){ toast("Enter FTE above zero."); return; }
+  const ok=await write(d=>d.collection("workload").doc().set({project,branch:g("w-branch").value,status:g("w-status").value,funding:g("w-fund").value.trim(),skill:g("w-skill").value,fte,through:g("w-thru").value.trim()}),"Work line added");
+  if(ok) closeModal();
+}
+
+function itemModal(pid){
+  const p=S.people[pid]; const t=S.roles[p?.targetRoleId]; const gap=t?match(t.skills,p.skills).gaps[0]?.name:"";
+  openModal(`<h2>Add development item</h2><div class="form">
+    <label class="full">What<input id="i-title" placeholder="e.g. Graduate course in adaptive signal processing"></label>
+    <label>Type<select id="i-type">${DEV_TYPES.map(x=>`<option>${x}</option>`).join("")}</select></label>
+    <label>Builds skill${skillSelect("i-skill",gap)}</label>
+    <label>Target date<input id="i-due" type="date"></label>
+    <label>Hours (from protected time)<input id="i-hours" type="number" min="0" step="1"></label>
+  </div><div class="row spread"><button data-act="close">Cancel</button><button class="primary" data-act="save-item" data-id="${esc(pid)}">Add to plan</button></div>`);
+}
+async function savePlan(pid, items){
+  const p=S.people[pid]; if(!p) return false;
+  return write(d=>d.doc("people/"+pid).update({devPlan:items}));
+}
+
+/* ---------- AI: explain a match, suggest a plan ---------- */
+let explainCtl=null, planCtl=null, planDraft=[];
+async function explain(kind,id){
+  const out=document.getElementById("explain-out"); const r=S.roles[sel.role]; if(!out||!r) return;
+  const subj = kind==="cand"? S.candidates[id] : S.people[id]; if(!subj) return;
+  explainCtl?.abort(); explainCtl=new AbortController();
+  out.innerHTML=`<div class="row spread"><h3>Why ${esc(subj.name)} matches</h3><button class="small" data-act="stop-explain">Stop</button></div><div class="ai-out" id="explain-text">Thinking…</div>`;
+  const prompt = `A supervisor at a DoD research lab is reviewing a ${kind==="cand"?"past external applicant":"current employee"} for a role. Use only the job-related data below; do not speculate about personal characteristics.
+ROLE: ${r.title} (${r.grade||""}). Required skills (level 1 Aware to 4 Expert): ${JSON.stringify(r.skills)}
+${kind==="cand"?"APPLICANT":"EMPLOYEE"} SKILLS: ${JSON.stringify((subj.skills||[]).map(s=>({name:s.name,level:s.level,evidence:s.evidence})))}
+${subj.summary?"SUMMARY: "+subj.summary:""}
+${subj.interviewHighlights?"INTERVIEW HIGHLIGHTS: "+JSON.stringify(subj.interviewHighlights):""}
+
+Write plain text, no markdown headings:
+1. Three short bullets ("- ") on strengths against the requirements, citing the evidence.
+2. Two short bullets on gaps or risks to probe.
+3. ${kind==="cand"?"A 3-sentence note the supervisor could send inviting the person to apply to the new announcement. It must not promise selection or a position.":"One sentence on what development would close the biggest gap."}`;
+  try{ await sample(prompt,{signal:explainCtl.signal, modelTier:"quick", onText:({text})=>{ const el=document.getElementById("explain-text"); if(el) el.textContent=text; }}); const b=out.querySelector('[data-act="stop-explain"]'); if(b) b.remove(); }
+  catch(e){ const el=document.getElementById("explain-text"); const m=aiErr(e); if(el){ el.textContent=(e.text||"")+(m?"\n\n"+m:""); } }
+}
+async function aiPlan(pid){
+  const p=S.people[pid], t=S.roles[p?.targetRoleId]; const out=document.getElementById("ai-plan-out"); if(!p||!t||!out) return;
+  const m=match(t.skills,p.skills);
+  planCtl?.abort(); planCtl=new AbortController();
+  out.innerHTML=`<div class="ai-out">Thinking…</div>`;
+  try{
+    const res = await sample.json(`Draft a development plan for an employee at a U.S. DoD research laboratory to grow into a target role over about 18 months.
+Target role: ${t.title}. Skill gaps (have → need, levels 1 Aware to 4 Expert): ${JSON.stringify(m.gaps)}.
+Current skills: ${JSON.stringify((p.skills||[]).map(s=>({name:s.name,level:s.level})))}.
+Protected development time is ${Math.round((S.settings.devPct||0)*100)}% of work hours.
+Use realistic, generic item types available to DoD civilians: ${DEV_TYPES.join(", ")}. Do not name specific vendors. 3 to 6 items, ordered.
+Reply with only JSON: {"items":[{"title":"short","type":"one of the types","skill":"one gap skill name exactly","months":3,"hours":40,"why":"under 20 words"}]}`, {signal:planCtl.signal});
+    const today=new Date();
+    planDraft=(Array.isArray(res?.items)?res.items:[]).slice(0,6).map(it=>{ const d=new Date(today); d.setMonth(d.getMonth()+Math.max(1,Math.min(36,Number(it.months)||6)));
+      return {title:String(it.title||"").slice(0,140), type:DEV_TYPES.includes(it.type)?it.type:"Course", skill:SKILL_NAMES.includes(it.skill)?it.skill:(m.gaps[0]?.name||""), due:d.toISOString().slice(0,10), hours:Math.max(0,Math.round(Number(it.hours)||0))||"", why:String(it.why||"").slice(0,200), status:"planned"}; }).filter(i=>i.title);
+    out.innerHTML = `<div class="panel" style="background:var(--sunk)"><h3 style="margin-bottom:6px">Suggested items</h3>${planDraft.map(i=>`<div class="plan-item"><span class="pill">${esc(i.type)}</span><div><b>${esc(i.title)}</b><div class="note">builds ${esc(i.skill)} · by ${esc(i.due)}${i.hours?` · ${esc(i.hours)} h`:""}</div><div class="note">${esc(i.why)}</div></div><span></span></div>`).join("")}
+      <div class="row" style="margin-top:10px"><button class="primary small w" data-act="accept-plan" data-id="${esc(pid)}">Add all to plan</button><button class="small" data-act="dismiss-plan">Dismiss</button></div></div>`;
+  }catch(e){ out.innerHTML = `<div class="ai-out">${esc(aiErr(e))}</div>`; }
+}
+
+/* ---------- Events ---------- */
+document.addEventListener("click", async ev=>{
+  const el = ev.target.closest("[data-act]"); if(!el) return;
+  const act=el.dataset.act, id=el.dataset.id;
+  if(act==="close-overlay"){ if(ev.target===el) closeModal(); return; }
+  switch(act){
+    case "close": closeModal(); break;
+    case "pick-role": sel.role=id; render(); break;
+    case "pick-person": sel.person=id; render(); break;
+    case "pick-cand": sel.cand=id; render(); break;
+    case "add-role": roleModal(); break;
+    case "add-cand": candModal(); break;
+    case "add-work": workModal(); break;
+    case "add-item": itemModal(id); break;
+    case "sk-add": draftSkills.push({name:SKILL_NAMES[0],level:2,evidence:""}); refreshSkillEditor(); break;
+    case "sk-del": draftSkills.splice(Number(el.dataset.i),1); refreshSkillEditor(); break;
+    case "extract": el.disabled=true; await runExtract(); el.disabled=false; break;
+    case "role-extract": el.disabled=true; await roleExtract(); el.disabled=false; break;
+    case "save-cand": el.disabled=true; await saveCand(); el.disabled=false; break;
+    case "save-role": el.disabled=true; await saveRole(); el.disabled=false; break;
+    case "save-work": el.disabled=true; await saveWork(); el.disabled=false; break;
+    case "save-item": { const p=S.people[id]; const g=x=>document.getElementById(x); const title=g("i-title").value.trim(); if(!title){ toast("Describe the item."); return; }
+      const items=[...(p.devPlan||[]),{title,type:g("i-type").value,skill:g("i-skill").value,due:g("i-due").value,hours:Number(g("i-hours").value)||"",status:"planned"}];
+      if(await savePlan(id,items)){ toast("Added to plan"); closeModal(); } break; }
+    case "cycle-item": { const p=S.people[id]; const ix=Number(el.dataset.ix); const items=(p.devPlan||[]).map(x=>({...x}));
+      const cur=DEV_STATUS.findIndex(d=>d[0]===items[ix].status); items[ix].status=DEV_STATUS[(cur+1)%DEV_STATUS.length][0];
+      el.disabled=true; await savePlan(id,items); break; }
+    case "del-item": { const p=S.people[id]; const items=(p.devPlan||[]).filter((_,i)=>i!==Number(el.dataset.ix)); await savePlan(id,items); break; }
+    case "del-work": await write(d=>d.doc("workload/"+id).delete(),"Work line deleted"); break;
+    case "del-cand": openModal(`<h2>Delete this applicant record?</h2><p>The resume, interview record and skills profile for ${esc(S.candidates[id]?.name)} will be removed from the pool. Any supervisor flags that point to it will show as removed.</p><div class="row spread"><button data-act="close">Keep record</button><button class="primary" data-act="confirm-del-cand" data-id="${esc(id)}">Delete record</button></div>`); break;
+    case "confirm-del-cand": if(await write(d=>d.doc("candidates/"+id).delete(),"Record deleted")){ sel.cand=null; closeModal(); } break;
+    case "save-dev": { const v=Math.max(0,Math.min(40,Number(document.getElementById("devpct").value)||0)); await write(d=>d.doc("settings/main").set({...S.settings,devPct:v/100}),"Development time saved"); break; }
+    case "flag": { const r=sel.role; el.disabled=true;
+      await write(d=>d.collection("invites").doc().set({roleId:r,candidateId:id,score:Number(el.dataset.score)||0,status:"supervisor-notified",created:new Date().toISOString()}),"Supervisor notified"); break; }
+    case "invite-next": { const i=S.invites[id]; const ix=INVITE_FLOW.findIndex(f=>f[0]===i.status); const nx=INVITE_FLOW[ix+1]; if(nx) await write(d=>d.doc("invites/"+id).update({status:nx[0],updated:new Date().toISOString()}),"Status updated"); break; }
+    case "set-target": await write(d=>d.doc("people/"+id).update({targetRoleId:sel.role}),"Target role set"); break;
+    case "explain": explain(el.dataset.kind,id); break;
+    case "stop-explain": explainCtl?.abort(); el.remove(); break;
+    case "ai-plan": aiPlan(id); break;
+    case "dismiss-plan": planDraft=[]; document.getElementById("ai-plan-out").innerHTML=""; break;
+    case "reset-demo": openModal(`<h2>Reset demo data?</h2><p>Every change you made in this browser is discarded and the original example data comes back.</p><div class="row spread"><button data-act="close">Keep my changes</button><button class="primary" data-act="confirm-reset">Reset</button></div>`); break;
+    case "confirm-reset": if(db?.reset){ sel.role=sel.person=sel.cand=null; db.reset(); toast("Demo data reset"); } closeModal(); break;
+    case "accept-plan": { const p=S.people[id]; if(await savePlan(id,[...(p.devPlan||[]),...planDraft])){ toast(planDraft.length+" items added"); planDraft=[]; } break; }
+  }
+});
+document.addEventListener("keydown", ev=>{
+  if(ev.key==="Escape" && modalRoot.innerHTML) closeModal();
+  if((ev.key==="Enter"||ev.key===" ") && ev.target.matches("tr[data-act]")){ ev.preventDefault(); ev.target.click(); }
+});
+document.addEventListener("change", async ev=>{
+  const t=ev.target;
+  if(t.dataset.sk){ const i=Number(t.dataset.i); if(draftSkills[i]) draftSkills[i][t.dataset.sk] = t.dataset.sk==="level"?Number(t.value):t.value; return; }
+  if(t.id==="role-status") await write(d=>d.doc("roles/"+t.dataset.id).update({status:t.value}),"Role status updated");
+  if(t.id==="target-sel") await write(d=>d.doc("people/"+t.dataset.id).update({targetRoleId:t.value||null}),"Target role updated");
+});
+document.addEventListener("input", ev=>{ const t=ev.target; if(t.dataset.sk==="evidence"){ const i=Number(t.dataset.i); if(draftSkills[i]) draftSkills[i].evidence=t.value; } });
+
+/* ---------- Routing & render ---------- */
+const ROUTES=["overview","plan","roles","pool","develop"];
+const route = () => { const h=location.hash.slice(1); return ROUTES.includes(h)?h:"overview"; };
+let lastRoute=null;
+function render(){
+  const r=route();
+  document.querySelectorAll("#nav a").forEach(a=>a.setAttribute("aria-current", a.getAttribute("href")==="#"+r?"page":"false"));
+  if(!db && !loaded.size){ view.innerHTML = loadingState(); return; }
+  const y = window.scrollY;
+  view.innerHTML = views[r]();
+  if(r!==lastRoute){ window.scrollTo(0,0); lastRoute=r; } else window.scrollTo(0,y);
+}
+function loadingState(){
+  return `<div class="empty" style="margin-top:24px"><h2 style="margin-bottom:6px">Loading workforce data…</h2><p>Staffing plan lines, roles, staff records and the applicant pool appear here once they load.</p></div>`;
+}
+window.addEventListener("hashchange", render);
+const conn=document.getElementById("conn");
+function setConn(txt,cls){ conn.textContent=txt; conn.className="pill "+(cls||""); }
+
+/* Browser-only store with the same surface the page uses (collection/doc, set/update/delete, onSnapshot). */
+function makeLocalDB(seed){
+  const KEY="tlc-demo-v1", clone=o=>JSON.parse(JSON.stringify(o||{}));
+  let store=null; try{ store=JSON.parse(localStorage.getItem(KEY)||"null"); }catch(_){}
+  if(!store) store=clone(seed);
+  const subs=[];
+  const meta={fromCache:false,hasPendingWrites:false};
+  const snapDoc=(col,id)=>({id,exists:!!store[col]?.[id],data:()=>store[col]?.[id]?clone(store[col][id]):undefined,metadata:meta});
+  const snapCol=col=>{ const docs=Object.keys(store[col]||{}).sort().map(id=>snapDoc(col,id)); return {docs,size:docs.length,empty:!docs.length,metadata:meta,docChanges:()=>[]}; };
+  const fire=s=>setTimeout(()=>s.fn(s.id?snapDoc(s.col,s.id):snapCol(s.col)),0);
+  const emit=col=>{ try{ localStorage.setItem(KEY,JSON.stringify(store)); }catch(_){} subs.filter(s=>s.col===col).forEach(fire); };
+  const sub=(col,id,fn)=>{ const s={col,id,fn}; subs.push(s); fire(s); return ()=>{ const i=subs.indexOf(s); if(i>=0) subs.splice(i,1); }; };
+  const rid=()=>Math.random().toString(36).slice(2,12);
+  const docRef=(col,id)=>({id,path:col+"/"+id,
+    async get(){ return snapDoc(col,id); },
+    async set(d){ (store[col]=store[col]||{})[id]=clone(d); emit(col); },
+    async update(d){ if(!store[col]?.[id]) throw {code:"invalid_argument"}; Object.assign(store[col][id],clone(d)); emit(col); },
+    async delete(){ if(store[col]) delete store[col][id]; emit(col); },
+    onSnapshot(fn){ return sub(col,id,fn); }});
+  return {
+    local:true,
+    collection(col){ return {path:col, doc:id=>docRef(col,id||rid()), async add(d){ const r=docRef(col,rid()); await r.set(d); return r; }, onSnapshot(fn){ return sub(col,null,fn); }}; },
+    doc(path){ const [c,i]=path.split("/"); return docRef(c,i); },
+    reset(){ const cols=new Set([...Object.keys(store),...Object.keys(seed)]); store=clone(seed); try{ localStorage.removeItem(KEY); }catch(_){} cols.forEach(emit); }
+  };
+}
+
+render();
+(async function start(){
+  const c = window.claude;
+  let dbNs=null, sNs=null, userNs=null;
+  if(c?.use){ [dbNs, sNs, userNs] = await Promise.all([c.use("db"), c.use("sample"), c.use("user")]); }
+  sample = sNs || null;
+  if(dbNs){ db = dbNs; }
+  else { db = makeLocalDB(window.TLC_SEED||{}); document.getElementById("reset-demo").hidden=false; }
+  if(userNs && !db.local){ try{ const w=await userNs.can("data.write"); if(w===false){ canWrite=false; document.body.classList.add("readonly"); } }catch(_){} }
+  setConn("Loading…","");
+  const timer=setTimeout(()=>{ if(loaded.size<COLS.length) setConn("Data may be out of date","warn"); },10000);
+  const done=()=>{ if(loaded.size>=COLS.length){ clearTimeout(timer); setConn(db.local?"Demo data in this browser":(sample?"Live · AI assist on":"Live · AI assist off"), "good"); } };
+  COLS.forEach(name=>{
+    db.collection(name).onSnapshot(snap=>{
+      S[name]=Object.fromEntries(snap.docs.map(d=>[d.id,d.data()]));
+      if(!snap.metadata.fromCache) loaded.add(name);
+      done(); render();
+    }, err=>{ loaded.add(name); setConn("Some data failed to load","crit"); render(); });
+  });
+  db.doc("settings/main").onSnapshot(s=>{ if(s.exists){ S.settings={devPct:0.10,...s.data()}; render(); } }, ()=>{});
+})();
+})();
+</script>
+</body>
+</html>
